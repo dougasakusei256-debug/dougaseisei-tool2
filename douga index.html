@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>&#x52d5;&#x753b;&#x4f5c;&#x6210;&#x30c4;&#x30fc;&#x30eb; v22</title>
+<style>
+    body { margin: 0; background: #222; color: white; font-family: sans-serif; display: flex; height: 100vh; overflow: hidden; }
+    .preview-area { flex: 1; display: flex; justify-content: center; align-items: center; background: #000; padding: 10px; }
+    canvas { max-height: 90vh; max-width: 100%; border: 2px solid #555; }
+    .control-panel { width: 350px; background: #333; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; border-left: 1px solid #444; }
+    h2 { margin: 0 0 10px 0; font-size: 16px; border-bottom: 2px solid #00d2ff; padding-bottom: 5px; }
+    label { display: block; font-size: 12px; margin-bottom: 5px; color: #ccc; }
+    input, textarea, button { width: 100%; box-sizing: border-box; margin-bottom: 10px; background: #444; color: white; border: 1px solid #555; padding: 8px; border-radius: 4px; }
+    button { font-weight: bold; cursor: pointer; border: none; margin-bottom: 5px; }
+    .crop-inputs { display: flex; gap: 5px; }
+    .crop-inputs div { flex: 1; }
+    .crop-inputs label { font-size: 10px; text-align: center; }
+    #btnRecord { background: #d32f2f; }
+    #btnStop { background: #555; color: #aaa; }
+    #btnDownload { background: #007bff; }
+    #status { margin-top: 10px; padding: 10px; background: #222; color: #00d2ff; text-align: center; border-radius: 4px; font-size: 12px; }
+    .hidden { display: none; }
+</style>
+</head>
+<body>
+
+<div class="preview-area">
+    <canvas id="cv" width="1080" height="1920"></canvas>
+</div>
+
+<div class="control-panel">
+    <div>
+        <h2>&#x7d20;&#x6750; (Media)</h2>
+        <label>&#x80cc;&#x666f; (Background)</label>
+        <input type="file" id="inpBg" accept="image/*,video/*">
+        
+        <label>&#x91cd;&#x306d;&#x308b;&#x7d20;&#x6750; (Overlay)</label>
+        <input type="file" id="inpOv" accept="image/*,video/*">
+        
+        <label>&#x7d20;&#x6750;&#x30b5;&#x30a4;&#x30ba; (%)</label>
+        <input type="range" id="slSize" min="10" max="100" value="70">
+
+        <label>&#x7d20;&#x6750;&#x4f4d;&#x7f6e; Y (%)</label>
+        <input type="range" id="slOvPos" min="0" max="100" value="40">
+
+        <label>&#x7d20;&#x6750;&#x30c8;&#x30ea;&#x30df;&#x30f3;&#x30b0; (Crop: &#x4e0a;/&#x4e0b;/&#x5de6;/&#x53f3; %)</label>
+        <div class="crop-inputs">
+            <div><label>Top</label><input type="range" id="cropT" min="0" max="45" value="0"></div>
+            <div><label>Btm</label><input type="range" id="cropB" min="0" max="45" value="0"></div>
+            <div><label>Left</label><input type="range" id="cropL" min="0" max="45" value="0"></div>
+            <div><label>Right</label><input type="range" id="cropR" min="0" max="45" value="0"></div>
+        </div>
+
+        <div id="volControls" style="display:none;">
+            <label>&#x7d20;&#x6750;&#x52d5;&#x753b;&#x97f3;&#x91cf; (x0 ~ x2.0)</label>
+            <input type="range" id="volOv" min="0" max="2" step="0.1" value="1.0">
+        </div>
+
+        <label>&#x97f3;&#x58f0; (BGM)</label>
+        <input type="file" id="inpAud" accept="audio/*">
+        <label>BGM&#x97f3;&#x91cf; (x0 ~ x2.0)</label>
+        <input type="range" id="volBgm" min="0" max="2" step="0.1" value="1.0">
+    </div>
+
+    <div>
+        <h2>&#x6587;&#x5b57; (Text)</h2>
+        <label>&#x30e1;&#x30a4;&#x30f3;&#x30c6;&#x30ad;&#x30b9;&#x30c8;</label>
+        <textarea id="txtMain" rows="3">&#x7d20;&#x6674;&#x3089;&#x3057;&#x3044;&#x4e00;&#x65e5;&#x3092;&#xff01;</textarea>
+        
+        <label>&#x30e1;&#x30a4;&#x30f3;&#x6587;&#x5b57;&#x30b5;&#x30a4;&#x30ba;</label>
+        <input type="range" id="slTextSize" min="20" max="200" value="80">
+        
+        <label>&#x4f4d;&#x7f6e; (Position)</label>
+        <input type="range" id="slPos" min="0" max="100" value="10">
+
+        <hr style="border: 0; border-top: 1px solid #555;">
+
+        <label>&#x30b5;&#x30d6;&#x30c6;&#x30ad;&#x30b9;&#x30c8;</label>
+        <input type="text" id="txtSub" value="&#x30c1;&#x30e3;&#x30f3;&#x30cd;&#x30eb;&#x767b;&#x9332;&#x304a;&#x9858;&#x3044;&#x3057;&#x307e;&#x3059;">
+        
+        <label>&#x30b5;&#x30d6;&#x6587;&#x5b57;&#x30b5;&#x30a4;&#x30ba;</label>
+        <input type="range" id="slSubSize" min="20" max="150" value="60">
+
+        <label>&#x30b5;&#x30d6;&#x30c6;&#x30ad;&#x30b9;&#x30c8;&#x4f4d;&#x7f6e;</label>
+        <input type="range" id="slSubPos" min="0" max="100" value="90">
+    </div>
+
+    <div>
+        <h2>&#x4fdd;&#x5b58; (Save)</h2>
+        <button id="btnPreview">&#x25b6; &#x30d7;&#x30ec;&#x30d3;&#x30e5;&#x30fc;</button>
+        <button id="btnRecord">&#x25cf; &#x9332;&#x753b;&#x958b;&#x59cb;</button>
+        <button id="btnStop" disabled>&#x25a0; &#x505c;&#x6b62;</button>
+        <button id="btnDownload" disabled>&#x2193; &#x4fdd;&#x5b58;</button>
+        <div id="status">&#x6e96;&#x5099;&#x5b8c;&#x4e86;</div>
+    </div>
+</div>
+
+<video id="vBg" class="hidden" muted playsinline loop></video>
+<video id="vOv" class="hidden" playsinline loop crossorigin="anonymous"></video>
+<audio id="aud" class="hidden"></audio>
+
+<script>
+    function drawRoundRect(ctx, x, y, w, h, r) {
+        if (w < 2 * r) r = w / 2;
+        if (h < 2 * r) r = h / 2;
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+    }
+
+    window.onerror = function(msg, url, line) {
+        document.getElementById('status').innerText = "Error: " + msg;
+    };
+
+    const cv = document.getElementById('cv');
+    const ctx = cv.getContext('2d');
+    const status = document.getElementById('status');
+    
+    // UI Elements
+    const inpBg = document.getElementById('inpBg');
+    const inpOv = document.getElementById('inpOv');
+    const inpAud = document.getElementById('inpAud');
+    
+    // Controls
+    const slSize = document.getElementById('slSize');
+    const slOvPos = document.getElementById('slOvPos');
+    const cropT = document.getElementById('cropT');
+    const cropB = document.getElementById('cropB');
+    const cropL = document.getElementById('cropL');
+    const cropR = document.getElementById('cropR');
+    
+    // Text
+    const txtMain = document.getElementById('txtMain');
+    const slTextSize = document.getElementById('slTextSize');
+    const slPos = document.getElementById('slPos');
+    const txtSub = document.getElementById('txtSub');
+    const slSubSize = document.getElementById('slSubSize');
+    const slSubPos = document.getElementById('slSubPos');
+    
+    // Audio & Vol
+    const volControls = document.getElementById('volControls');
+    const volOv = document.getElementById('volOv');
+    const volBgm = document.getElementById('volBgm');
+
+    // Media
+    const vBg = document.getElementById('vBg');
+    const vOv = document.getElementById('vOv');
+    const aud = document.getElementById('aud');
+
+    let bgInfo = { type: null, img: null, ready: false };
+    let ovInfo = { type: null, img: null, ready: false };
+    let audioReady = false;
+    let isRecording = false;
+    let recorder = null;
+    let chunks = [];
+    let animId = null;
+    
+    // Web Audio API
+    let ac = null;
+    let acDst = null;
+    let acBgmSrc = null, acOvSrc = null;
+    let acBgmGain = null, acOvGain = null;
+
+    function loadMedia(file, type) {
+        try {
+            const url = URL.createObjectURL(file);
+            if (file.type.startsWith('video')) {
+                const v = type === 'bg' ? vBg : vOv;
+                v.src = url;
+                v.load();
+                v.onloadedmetadata = () => {
+                    v.currentTime = 0;
+                    if (type === 'bg') { 
+                        bgInfo.type = 'video'; 
+                        bgInfo.ready = true; 
+                    } else { 
+                        ovInfo.type = 'video'; 
+                        ovInfo.ready = true;
+                        volControls.style.display = 'block'; // 動画のときだけ音量表示
+                    }
+                    draw();
+                    status.innerText = "Video Loaded";
+                };
+            } else if (file.type.startsWith('image')) {
+                const img = new Image();
+                img.onload = () => {
+                    if (type === 'bg') { 
+                        bgInfo.type = 'image'; bgInfo.img = img; bgInfo.ready = true; 
+                    } else { 
+                        ovInfo.type = 'image'; ovInfo.img = img; ovInfo.ready = true;
+                        volControls.style.display = 'none';
+                    }
+                    draw();
+                    status.innerText = "Image Loaded";
+                };
+                img.src = url;
+            }
+        } catch(e) { status.innerText = "Load Error: " + e; }
+    }
+
+    inpBg.onchange = e => { if(e.target.files[0]) loadMedia(e.target.files[0], 'bg'); };
+    inpOv.onchange = e => { if(e.target.files[0]) loadMedia(e.target.files[0], 'ov'); };
+    inpAud.onchange = e => {
+        if(e.target.files[0]) {
+            aud.src = URL.createObjectURL(e.target.files[0]);
+            audioReady = true;
+            status.innerText = "Audio Loaded";
+        }
+    };
+
+    // Events for redraw
+    [slSize, slOvPos, cropT, cropB, cropL, cropR, txtMain, slTextSize, slPos, txtSub, slSubSize, slSubPos].forEach(el => {
+        el.oninput = draw;
+    });
+
+    // Audio Gain Update
+    volBgm.oninput = () => { if(acBgmGain) acBgmGain.gain.value = volBgm.value; };
+    volOv.oninput = () => { if(acOvGain) acOvGain.gain.value = volOv.value; };
+
+    function draw() {
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, cv.width, cv.height);
+
+        // --- BG ---
+        if (bgInfo.ready) {
+            const src = bgInfo.type === 'video' ? vBg : bgInfo.img;
+            const sw = bgInfo.type === 'video' ? vBg.videoWidth : bgInfo.img.width;
+            const sh = bgInfo.type === 'video' ? vBg.videoHeight : bgInfo.img.height;
+            drawImageCover(ctx, src, sw, sh);
+        }
+
+        // --- Overlay ---
+        if (ovInfo.ready) {
+            const src = ovInfo.type === 'video' ? vOv : ovInfo.img;
+            const originalW = ovInfo.type === 'video' ? vOv.videoWidth : ovInfo.img.width;
+            const originalH = ovInfo.type === 'video' ? vOv.videoHeight : ovInfo.img.height;
+            
+            // Visual Trimming (Crop)
+            const cTop = (cropT.value / 100) * originalH;
+            const cBtm = (cropB.value / 100) * originalH;
+            const cLeft = (cropL.value / 100) * originalW;
+            const cRight = (cropR.value / 100) * originalW;
+
+            const sx = cLeft;
+            const sy = cTop;
+            const sw = Math.max(1, originalW - cLeft - cRight);
+            const sh = Math.max(1, originalH - cTop - cBtm);
+
+            const scale = slSize.value / 100;
+            const aspect = sw / sh;
+            const dw = cv.width * scale;
+            const dh = dw / aspect;
+            const dx = (cv.width - dw) / 2;
+            const posY = slOvPos.value / 100;
+            const dy = (cv.height * posY) - (dh / 2);
+
+            ctx.shadowColor = 'rgba(0,0,0,0.5)';
+            ctx.shadowBlur = 20;
+            ctx.fillStyle = '#fff';
+            drawRoundRect(ctx, dx - 10, dy - 10, dw + 20, dh + 20, 0);
+            ctx.fill();
+            
+            ctx.shadowBlur = 0;
+            ctx.drawImage(src, sx, sy, sw, sh, dx, dy, dw, dh);
+        }
+        drawTexts();
+    }
+
+    function drawImageCover(ctx, img, iw, ih) {
+        if(iw === 0 || ih === 0) return;
+        const cw = cv.width; const ch = cv.height;
+        const r = Math.max(cw / iw, ch / ih);
+        const nw = iw * r; const nh = ih * r;
+        const cx = (cw - nw) * 0.5; const cy = (ch - nh) * 0.5;
+        ctx.drawImage(img, cx, cy, nw, nh);
+    }
+
+    function drawTexts() {
+        const text = txtMain.value;
+        if (text) {
+            const fontSize = parseInt(slTextSize.value);
+            ctx.font = "bold " + fontSize + "px Arial";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            
+            const maxWidth = cv.width * 0.9;
+            let lines = [];
+            const rawLines = text.split('\n');
+            
+            rawLines.forEach(line => {
+                let currentLine = '';
+                for(let i=0; i<line.length; i++) {
+                    const char = line[i];
+                    const testLine = currentLine + char;
+                    if (ctx.measureText(testLine).width > maxWidth && i > 0) {
+                        lines.push(currentLine);
+                        currentLine = char;
+                    } else {
+                        currentLine = testLine;
+                    }
+                }
+                lines.push(currentLine);
+            });
+
+            const range = cv.height - 400; 
+            const startY = 200 + range * (slPos.value / 100);
+            const paddingX = 30;
+            const paddingY = 10; 
+            const lineHeight = fontSize + (paddingY * 2) - 4; 
+
+            for(let i=0; i<lines.length; i++) {
+                const line = lines[i];
+                if(!line) continue;
+                const y = startY + (i * lineHeight);
+                const textWidth = ctx.measureText(line).width;
+                
+                ctx.fillStyle = "rgba(255,255,255,0.9)";
+                const rectX = (cv.width / 2) - (textWidth / 2) - paddingX;
+                const rectY = y - (fontSize/2) - paddingY;
+                const rectW = textWidth + (paddingX * 2);
+                const rectH = fontSize + (paddingY * 2);
+                
+                drawRoundRect(ctx, rectX, rectY, rectW, rectH, 20);
+                ctx.fill();
+
+                ctx.fillStyle = "black";
+                ctx.fillText(line, cv.width/2, y);
+            }
+        }
+        
+        const sub = txtSub.value;
+        if (sub) {
+            const fs = parseInt(slSubSize.value);
+            ctx.font = "bold " + fs + "px Arial";
+            ctx.textBaseline = "top";
+            
+            const safeMargin = 100;
+            const subRange = cv.height - (safeMargin * 2);
+            const y = safeMargin + subRange * (slSubPos.value / 100);
+
+            const tw = ctx.measureText(sub).width; const pd = 30;
+            const bx = (cv.width - tw) / 2 - pd; const by = y - 10;
+            
+            const grad = ctx.createLinearGradient(bx, by, bx + tw + pd*2, by + fs + pd);
+            grad.addColorStop(0, '#ff6b9d');
+            grad.addColorStop(0.5, '#ff8c42');
+            grad.addColorStop(1, '#ffd93d');
+            
+            ctx.shadowColor = 'rgba(255, 107, 157, 0.6)';
+            ctx.shadowBlur = 25; ctx.shadowOffsetY = 10;
+            
+            ctx.fillStyle = grad;
+            drawRoundRect(ctx, bx, by, tw + pd*2, fs + pd, 25);
+            ctx.fill();
+            
+            ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+            
+            ctx.lineWidth = 4; ctx.strokeStyle = "white"; 
+            drawRoundRect(ctx, bx, by, tw + pd*2, fs + pd, 25);
+            ctx.stroke();
+            
+            ctx.fillStyle = "white"; ctx.fillText(sub, cv.width/2, y);
+        }
+    }
+
+    function loop() {
+        draw();
+        animId = requestAnimationFrame(loop);
+    }
+
+    // --- 録画時間の決定 ---
+    function getRecordingDuration() {
+        // Overlayが動画ならその長さ、画像なら5秒
+        if (ovInfo.type === 'video' && vOv.duration) {
+            return vOv.duration * 1000;
+        }
+        return 5000;
+    }
+
+    function prepareVideoPlay() {
+        if(bgInfo.type === 'video') {
+            vBg.currentTime = 0;
+            vBg.play();
+        }
+        if(ovInfo.type === 'video') {
+            vOv.currentTime = 0;
+            vOv.play();
+        }
+    }
+
+    document.getElementById('btnPreview').onclick = function() {
+        if(animId) cancelAnimationFrame(animId);
+        prepareVideoPlay();
+        if(audioReady) { aud.currentTime = 0; aud.play(); }
+        loop();
+        const dur = getRecordingDuration();
+        status.innerText = "Previewing... (" + (dur/1000).toFixed(1) + "s)";
+        setTimeout(function() {
+            if (!isRecording) {
+                cancelAnimationFrame(animId);
+                if(bgInfo.type === 'video') vBg.pause();
+                if(ovInfo.type === 'video') vOv.pause();
+                if(audioReady) aud.pause();
+                status.innerText = "Stopped";
+            }
+        }, dur);
+    };
+
+    document.getElementById('btnRecord').onclick = async function() {
+        isRecording = true;
+        const dur = getRecordingDuration();
+        status.innerText = "Recording... (" + (dur/1000).toFixed(1) + "s)";
+        document.getElementById('btnRecord').disabled = true;
+        document.getElementById('btnStop').disabled = false;
+        document.getElementById('btnDownload').disabled = true;
+
+        // 軽量化: フレームレートを24fpsに落とす
+        const stream = cv.captureStream(24);
+
+        try {
+            if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+            if (ac.state === 'suspended') await ac.resume();
+            if (!acDst) acDst = ac.createMediaStreamDestination();
+
+            // Gain Nodes Setup
+            if (!acBgmGain) {
+                acBgmGain = ac.createGain();
+                acBgmGain.gain.value = volBgm.value;
+                acBgmGain.connect(acDst);
+            }
+            if (!acOvGain) {
+                acOvGain = ac.createGain();
+                acOvGain.gain.value = volOv.value;
+                acOvGain.connect(acDst);
+            }
+
+            // BGM
+            if (audioReady) {
+                if (!acBgmSrc) { acBgmSrc = ac.createMediaElementSource(aud); }
+                acBgmSrc.disconnect();
+                acBgmSrc.connect(acBgmGain);
+                aud.currentTime = 0; 
+                aud.play();
+            }
+
+            // Overlay Video Audio
+            if (ovInfo.type === 'video') {
+                if (!acOvSrc) { acOvSrc = ac.createMediaElementSource(vOv); }
+                acOvSrc.disconnect();
+                acOvSrc.connect(acOvGain);
+            }
+
+            // Add audio track
+            if (audioReady || ovInfo.type === 'video') {
+                const track = acDst.stream.getAudioTracks()[0];
+                if (track) stream.addTrack(track);
+            }
+        } catch (e) { console.error("Audio Setup Error:", e); }
+
+        prepareVideoPlay();
+
+        chunks = [];
+        // 軽量化: mimeType指定をシンプルにし、ビットレートを下げる
+        try { 
+            recorder = new MediaRecorder(stream, { 
+                mimeType: 'video/webm', 
+                videoBitsPerSecond: 2500000 // 2.5Mbps (以前は5Mbps)
+            }); 
+        }
+        catch (e) { recorder = new MediaRecorder(stream); }
+        
+        recorder.ondataavailable = function(e) { chunks.push(e.data); };
+        recorder.onstop = stopProcess;
+        recorder.start();
+
+        if(animId) cancelAnimationFrame(animId);
+        loop();
+
+        setTimeout(function() {
+            if (recorder && recorder.state === 'recording') recorder.stop();
+        }, dur);
+    };
+
+    document.getElementById('btnStop').onclick = function() {
+        if (recorder && recorder.state === 'recording') recorder.stop();
+    };
+
+    function stopProcess() {
+        isRecording = false;
+        cancelAnimationFrame(animId);
+        if(bgInfo.type === 'video') vBg.pause();
+        if(ovInfo.type === 'video') vOv.pause();
+        if(audioReady) aud.pause();
+        document.getElementById('btnRecord').disabled = false;
+        document.getElementById('btnStop').disabled = true;
+        document.getElementById('btnDownload').disabled = false;
+        status.innerText = "Done! Click Save.";
+    }
+
+    document.getElementById('btnDownload').onclick = function() {
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'douga_tool.webm';
+        a.click();
+    };
+
+    window.onload = function() {
+        draw();
+    };
+</script>
+</body>
+</html>
